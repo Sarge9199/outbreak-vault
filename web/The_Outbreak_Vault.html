@@ -377,6 +377,25 @@ h2.section svg{width:12px;height:12px; opacity:.75; flex:none}
 <script>
 const FAV_NARRATORS = ['r.c. bray','luke daniels','kevin pierce','matt weight','greg tremblay','stacey glemboski'];
 let session = null;
+
+/* ABS 2.26+/3.x access tokens expire (about 1 hour by default). If ABS answers 401 to a signed-in request,
+   drop back to the sign-in screen with a clear message instead of leaving half-loaded shelves.
+   (Silent renewal via the refresh token is a planned follow-up.) */
+const rawFetch = window.fetch.bind(window);
+window.fetch = async (input, init) => {
+  const res = await rawFetch(input, init);
+  const url = String((input && input.url) || input);
+  if (res.status === 401 && session && !/\/login(\?|$)/.test(url)) onSessionExpired();
+  return res;
+};
+function onSessionExpired() {
+  if (!session) return;
+  session = null;
+  $('dashboard').hidden = true;
+  $('loginScreen').hidden = false;
+  $('loginErr').textContent = 'Your Audiobookshelf session expired. Please sign in again.';
+  const b = $('loginSubmit'); if (b) { b.disabled = false; b.textContent = 'Enter the Vault'; }
+}
 let progressMap = {};
 let identitySeq = 0;
 const identityData = {}; // id -> { kind, key, items: [] | null }
@@ -452,7 +471,8 @@ $('loginForm').addEventListener('submit', async (e) => {
     const res = await fetch(`${absBase}/login`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username,password}) });
     if (!res.ok) throw new Error(res.status === 401 ? 'Invalid username or password.' : `Server responded ${res.status}.`);
     const data = await res.json();
-    const token = data && data.user && data.user.token;
+    // ABS 3.0 removed the legacy user.token; since 2.26 login returns a short-lived JWT in user.accessToken.
+const token = data && data.user && (data.user.accessToken || data.user.token);
     if (!token) throw new Error('Login succeeded but no token was returned.');
 
     const libsRes = await fetch(`${absBase}/api/libraries`, { headers: { Authorization: `Bearer ${token}` } });

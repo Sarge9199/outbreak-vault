@@ -1,12 +1,17 @@
-# Builds the container on every push to main and publishes it to GitHub's registry:
-#   ghcr.io/sarge9199/outbreak-vault:latest   (plus a :sha-<commit> tag for rollbacks)
+# Builds the container and publishes it to GitHub's registry:
+#   - on every push to main
+#   - every Monday (fresh nginx:stable-alpine + apk upgrade), so OS/nginx patches land weekly
+#   - on demand (Actions -> Publish container -> Run workflow)
+# Tags: ghcr.io/sarge9199/outbreak-vault:latest, :YYYY-MM-DD (rollback), :sha-<commit>
 # Uses the built-in GITHUB_TOKEN, so no extra secrets or passwords are needed.
 name: Publish container
 
 on:
   push:
     branches: [main]
-  workflow_dispatch:
+  schedule:
+    - cron: '47 11 * * 1'   # every Monday 11:47 UTC (3:47 AM Pacific)
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -17,6 +22,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Build info
+        id: info
+        run: |
+          echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          echo "ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -32,8 +43,13 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          pull: true                                       # always start from the newest nginx:stable-alpine
+          no-cache: ${{ github.event_name != 'push' }}     # scheduled/manual builds re-run apk upgrade
+          build-args: |
+            BUILD_DATE=${{ steps.info.outputs.ts }}
           tags: |
             ghcr.io/sarge9199/outbreak-vault:latest
+            ghcr.io/sarge9199/outbreak-vault:${{ steps.info.outputs.date }}
             ghcr.io/sarge9199/outbreak-vault:sha-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

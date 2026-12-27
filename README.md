@@ -56,3 +56,7 @@ Update later with `docker compose pull && docker compose up -d`.
 
 Keep this dashboard on your LAN/VPN, or behind your own reverse proxy with authentication.
 It holds no secrets itself; all access control is enforced by Audiobookshelf.
+
+## Updates
+
+The image is rebuilt every Monday at 11:47 UTC from a fresh `nginx:stable-alpine` with `apk upgrade`, so OS and nginx security patches arrive weekly. On Unraid the Docker tab then shows **update ready** for the container; click it and **Apply Update** (the container is stateless, nothing is lost). Each build is also tagged with its date (e.g. `:2026-12-28`) for rollback.

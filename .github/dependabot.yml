@@ -1,0 +1,8 @@
+# Opens a pull request (for you to approve) when a GitHub action used by the build has a new version.
+# The nginx base image needs no PRs: it follows nginx:stable-alpine and is refreshed by the weekly rebuild.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
